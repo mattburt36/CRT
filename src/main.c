@@ -1,75 +1,31 @@
-/* main.c - Application main entry point */
-
-/*
- * Copyright (c) 2015-2016 Intel Corporation
- *
- * SPDX-License-Identifier: Apache-2.0
- */
-
-#include <zephyr/types.h>
-#include <stddef.h>
-#include <zephyr/sys/printk.h>
-#include <zephyr/sys/util.h>
-
+#include <zephyr/kernel.h>
 #include <zephyr/bluetooth/bluetooth.h>
 
-static uint8_t mfg_data[] = { 0xff, 0xff, 0x00 };
+#define DEVICE_NAME "CRT001"
 
 static const struct bt_data ad[] = {
-	BT_DATA(BT_DATA_MANUFACTURER_DATA, mfg_data, 3),
+    BT_DATA_BYTES(BT_DATA_FLAGS, (BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR)),
+    BT_DATA(BT_DATA_NAME_COMPLETE, DEVICE_NAME, sizeof(DEVICE_NAME) - 1),
 };
 
-static void scan_cb(const bt_addr_le_t *addr, int8_t rssi, uint8_t adv_type,
-		    struct net_buf_simple *buf)
-{
-	mfg_data[2]++;
-}
+static struct bt_le_adv_param adv_param = {
+    .id = BT_ID_DEFAULT,
+    .options = BT_LE_ADV_OPT_USE_IDENTITY,
+    .interval_min = 6400, /* 4000ms (units of 0.625ms) */
+    .interval_max = 6400, /* 4000ms (units of 0.625ms) */
+};
 
 int main(void)
 {
-	struct bt_le_scan_param scan_param = {
-		.type       = BT_LE_SCAN_TYPE_PASSIVE,
-		.options    = BT_LE_SCAN_OPT_NONE,
-		.interval   = 0x0010,
-		.window     = 0x0010,
-	};
-	int err;
-
-	printk("Starting Scanner/Advertiser Demo\n");
-
-	/* Initialize the Bluetooth Subsystem */
-	err = bt_enable(NULL);
-	if (err) {
-		printk("Bluetooth init failed (err %d)\n", err);
-		return 0;
-	}
-
-	printk("Bluetooth initialized\n");
-
-	err = bt_le_scan_start(&scan_param, scan_cb);
-	if (err) {
-		printk("Starting scanning failed (err %d)\n", err);
-		return 0;
-	}
-
-	do {
-		k_sleep(K_MSEC(400));
-
-		/* Start advertising */
-		err = bt_le_adv_start(BT_LE_ADV_NCONN, ad, ARRAY_SIZE(ad),
-				      NULL, 0);
-		if (err) {
-			printk("Advertising failed to start (err %d)\n", err);
-			return 0;
-		}
-
-		k_sleep(K_MSEC(400));
-
-		err = bt_le_adv_stop();
-		if (err) {
-			printk("Advertising failed to stop (err %d)\n", err);
-			return 0;
-		}
-	} while (1);
-	return 0;
+    int err = bt_enable(NULL);
+    if (err) {
+        return 0;
+    }
+    
+    err = bt_le_adv_start(&adv_param, ad, ARRAY_SIZE(ad), NULL, 0);
+    if (err) {
+        return 0;
+    }
+    
+    return 0;
 }
